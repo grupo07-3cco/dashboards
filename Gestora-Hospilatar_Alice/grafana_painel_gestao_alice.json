@@ -1,0 +1,975 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_AWS_ATHENA",
+      "label": "AWS Athena",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "grafana-athena-datasource",
+      "pluginName": "Amazon Athena"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "grafana-athena-datasource",
+      "name": "Amazon Athena",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "barchart",
+      "name": "Bar chart",
+      "version": ""
+    }
+  ],
+  "title": "NeoMonitor · Gestão (Alice)",
+  "uid": "neomonitor-gestao",
+  "tags": [
+    "neomonitor",
+    "utin",
+    "gestao"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 0,
+  "refresh": "5m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Taxa de ocupação",
+      "description": "Incubadoras com leituras no intervalo, em relação às 10 incubadoras cadastradas.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n)\nSELECT count(DISTINCT paciente) * 100.0 / 10 AS valor FROM r",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "percent",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Tempo médio fora da faixa",
+      "description": "Duração média de cada episódio em que um sensor ficou fora da faixa (classificação diferente de 'Dentro da faixa'). Meta de referência: até 5 min.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n)\nSELECT COALESCE(sum(CASE WHEN nivel > 0 THEN dur ELSE 0 END) / 60.0 / NULLIF(count_if(nivel > 0 AND COALESCE(prev, 0) = 0), 0), 0) AS valor FROM a",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "unit": "m",
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Alertas no período",
+      "description": "Alerta = sensor que passa de 'dentro da faixa' para atenção, ou que piora de atenção para crítico.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n)\nSELECT count_if(nivel = 2 AND COALESCE(prev, 0) < 2) AS \"Alertas críticos\", count_if(nivel > COALESCE(prev, 0)) AS \"Total de alertas\" FROM a",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alertas críticos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total de alertas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Incubadoras online (de 10)",
+      "description": "Conexão MQTT: online (última mensagem há até 2 min), instável (até 10 min) ou offline. Ver tabela de saúde dos ativos.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\nreg AS (\n  SELECT * FROM (VALUES\n    (1, 'I-01', 118, 49, -1),\n    (2, 'I-02', 162, 78, -1),\n    (3, 'I-03', 171, 85, -1),\n    (4, 'I-04', 60, 20, 340),\n    (5, 'I-05', 184, 65, 6),\n    (6, 'I-06', 147, 92, 259200),\n    (7, 'I-07', 105, 35, 4),\n    (8, 'I-08', 166, 70, 420),\n    (9, 'I-09', 90, 10, 5),\n    (10, 'I-10', 92, 30, 7)\n  ) AS t(id, nome, cal_ago, man_ago, hb)\n), u AS (\n  SELECT CAST(paciente AS integer) AS id, max(ts) AS last_ts FROM r GROUP BY 1\n), z AS (\n  SELECT reg.id, reg.nome, (u.last_ts IS NOT NULL) AS em_uso,\n    CASE WHEN u.last_ts IS NOT NULL THEN ${__to} / 1000.0 - to_unixtime(u.last_ts)\n         WHEN reg.hb >= 0 THEN CAST(reg.hb AS double) END AS idade,\n    180 - reg.cal_ago AS cal_rest, 90 - reg.man_ago AS man_rest\n  FROM reg LEFT JOIN u ON u.id = reg.id\n), s AS (\n  SELECT *,\n    CASE WHEN idade IS NULL OR idade > 600 THEN 2 WHEN idade > 120 THEN 1 ELSE 0 END AS con,\n    CASE WHEN cal_rest < 0 THEN 2 WHEN cal_rest <= 15 THEN 1 ELSE 0 END AS cl,\n    CASE WHEN man_rest < 0 THEN 2 WHEN man_rest <= 7 THEN 1 ELSE 0 END AS ml\n  FROM z\n)\nSELECT count_if(con = 0) AS valor FROM s",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Pendências técnicas",
+      "description": "Incubadoras com calibração ou manutenção preventiva vencida ou a vencer (calibração ≤ 15 dias; manutenção ≤ 7 dias). Dados simulados.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\nreg AS (\n  SELECT * FROM (VALUES\n    (1, 'I-01', 118, 49, -1),\n    (2, 'I-02', 162, 78, -1),\n    (3, 'I-03', 171, 85, -1),\n    (4, 'I-04', 60, 20, 340),\n    (5, 'I-05', 184, 65, 6),\n    (6, 'I-06', 147, 92, 259200),\n    (7, 'I-07', 105, 35, 4),\n    (8, 'I-08', 166, 70, 420),\n    (9, 'I-09', 90, 10, 5),\n    (10, 'I-10', 92, 30, 7)\n  ) AS t(id, nome, cal_ago, man_ago, hb)\n), u AS (\n  SELECT CAST(paciente AS integer) AS id, max(ts) AS last_ts FROM r GROUP BY 1\n), z AS (\n  SELECT reg.id, reg.nome, (u.last_ts IS NOT NULL) AS em_uso,\n    CASE WHEN u.last_ts IS NOT NULL THEN ${__to} / 1000.0 - to_unixtime(u.last_ts)\n         WHEN reg.hb >= 0 THEN CAST(reg.hb AS double) END AS idade,\n    180 - reg.cal_ago AS cal_rest, 90 - reg.man_ago AS man_rest\n  FROM reg LEFT JOIN u ON u.id = reg.id\n), s AS (\n  SELECT *,\n    CASE WHEN idade IS NULL OR idade > 600 THEN 2 WHEN idade > 120 THEN 1 ELSE 0 END AS con,\n    CASE WHEN cal_rest < 0 THEN 2 WHEN cal_rest <= 15 THEN 1 ELSE 0 END AS cl,\n    CASE WHEN man_rest < 0 THEN 2 WHEN man_rest <= 7 THEN 1 ELSE 0 END AS ml\n  FROM z\n)\nSELECT count_if(cl > 0 OR ml > 0) AS valor FROM s",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Mapa de calor de alertas (dia da semana × horário)",
+      "description": "Quantidade de alertas por dia da semana e faixa de 2 h (horário de Brasília). Quanto mais escuro, mais alertas. Apoia o dimensionamento de escalas.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\ne AS (SELECT day_of_week(lt) AS dw, hour(lt) / 2 AS slot FROM (SELECT at_timezone(ts, 'America/Sao_Paulo') AS lt FROM a WHERE nivel > COALESCE(prev, 0)))\nSELECT element_at(ARRAY['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'], d.dw) AS \"Dia\",\n  count_if(e.slot = 0) AS \"00–02h\",\n  count_if(e.slot = 1) AS \"02–04h\",\n  count_if(e.slot = 2) AS \"04–06h\",\n  count_if(e.slot = 3) AS \"06–08h\",\n  count_if(e.slot = 4) AS \"08–10h\",\n  count_if(e.slot = 5) AS \"10–12h\",\n  count_if(e.slot = 6) AS \"12–14h\",\n  count_if(e.slot = 7) AS \"14–16h\",\n  count_if(e.slot = 8) AS \"16–18h\",\n  count_if(e.slot = 9) AS \"18–20h\",\n  count_if(e.slot = 10) AS \"20–22h\",\n  count_if(e.slot = 11) AS \"22–24h\"\nFROM UNNEST(sequence(1, 7)) AS d(dw) LEFT JOIN e ON e.dw = d.dw GROUP BY d.dw ORDER BY d.dw",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "continuous-reds"
+          },
+          "decimals": 0,
+          "noValue": "0",
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dia"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "md",
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "barchart",
+      "title": "Tempo médio fora da faixa por dia da semana",
+      "description": "Minutos. Barras em laranja ultrapassam a meta de referência de 5 min.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n)\nSELECT element_at(ARRAY['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'], d.dw) AS \"Dia\", COALESCE(sum(CASE WHEN x.nivel > 0 THEN x.dur ELSE 0 END) / 60.0 / NULLIF(count_if(x.nivel > 0 AND COALESCE(x.prev, 0) = 0), 0), 0) AS \"Tempo médio fora da faixa (min)\"\nFROM UNNEST(sequence(1, 7)) AS d(dw) LEFT JOIN (SELECT day_of_week(at_timezone(ts, 'America/Sao_Paulo')) AS dw, nivel, prev, dur FROM a) x ON x.dw = d.dw GROUP BY d.dw ORDER BY d.dw",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "fillOpacity": 85
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Dia",
+        "colorByField": "Tempo médio fora da faixa (min)",
+        "showValue": "auto",
+        "barWidth": 0.8,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Maiores picos de alertas",
+      "description": "Os três horários com mais alertas no período.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 16,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\ne AS (SELECT day_of_week(lt) AS dw, hour(lt) / 2 AS slot FROM (SELECT at_timezone(ts, 'America/Sao_Paulo') AS lt FROM a WHERE nivel > COALESCE(prev, 0)))\nSELECT format('%s %02d–%02dh', element_at(ARRAY['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'], dw), slot * 2, slot * 2 + 2) AS \"Maiores picos\", count(*) AS \"Alertas\" FROM e GROUP BY dw, slot ORDER BY count(*) DESC, dw, slot LIMIT 3",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "Sem alertas no período"
+        },
+        "overrides": []
+      },
+      "options": {
+        "cellHeight": "md",
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Conectividade MQTT",
+      "description": "Contagem de incubadoras por estado de conexão.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\nreg AS (\n  SELECT * FROM (VALUES\n    (1, 'I-01', 118, 49, -1),\n    (2, 'I-02', 162, 78, -1),\n    (3, 'I-03', 171, 85, -1),\n    (4, 'I-04', 60, 20, 340),\n    (5, 'I-05', 184, 65, 6),\n    (6, 'I-06', 147, 92, 259200),\n    (7, 'I-07', 105, 35, 4),\n    (8, 'I-08', 166, 70, 420),\n    (9, 'I-09', 90, 10, 5),\n    (10, 'I-10', 92, 30, 7)\n  ) AS t(id, nome, cal_ago, man_ago, hb)\n), u AS (\n  SELECT CAST(paciente AS integer) AS id, max(ts) AS last_ts FROM r GROUP BY 1\n), z AS (\n  SELECT reg.id, reg.nome, (u.last_ts IS NOT NULL) AS em_uso,\n    CASE WHEN u.last_ts IS NOT NULL THEN ${__to} / 1000.0 - to_unixtime(u.last_ts)\n         WHEN reg.hb >= 0 THEN CAST(reg.hb AS double) END AS idade,\n    180 - reg.cal_ago AS cal_rest, 90 - reg.man_ago AS man_rest\n  FROM reg LEFT JOIN u ON u.id = reg.id\n), s AS (\n  SELECT *,\n    CASE WHEN idade IS NULL OR idade > 600 THEN 2 WHEN idade > 120 THEN 1 ELSE 0 END AS con,\n    CASE WHEN cal_rest < 0 THEN 2 WHEN cal_rest <= 15 THEN 1 ELSE 0 END AS cl,\n    CASE WHEN man_rest < 0 THEN 2 WHEN man_rest <= 7 THEN 1 ELSE 0 END AS ml\n  FROM z\n)\nSELECT count_if(con = 0) AS \"Online\", count_if(con = 1) AS \"Instável\", count_if(con = 2) AS \"Offline\" FROM s",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Online"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Instável"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Offline"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Saúde dos ativos IoT",
+      "description": "Conexão: derivada da última leitura real de cada incubadora no intervalo (para incubadoras sem leituras, heartbeat simulado). Calibração (ciclo de 180 dias) e manutenção preventiva (ciclo de 90 dias): dados simulados.",
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "${DS_AWS_ATHENA}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "${DS_AWS_ATHENA}"
+          },
+          "refId": "A",
+          "format": 1,
+          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts, paciente,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora))\n), b AS (\n  SELECT ts, paciente, grandeza,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n), a AS (\n  SELECT ts, nivel,\n    lag(nivel) OVER (PARTITION BY paciente, grandeza ORDER BY ts) AS prev,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY paciente, grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur\n  FROM b\n),\nreg AS (\n  SELECT * FROM (VALUES\n    (1, 'I-01', 118, 49, -1),\n    (2, 'I-02', 162, 78, -1),\n    (3, 'I-03', 171, 85, -1),\n    (4, 'I-04', 60, 20, 340),\n    (5, 'I-05', 184, 65, 6),\n    (6, 'I-06', 147, 92, 259200),\n    (7, 'I-07', 105, 35, 4),\n    (8, 'I-08', 166, 70, 420),\n    (9, 'I-09', 90, 10, 5),\n    (10, 'I-10', 92, 30, 7)\n  ) AS t(id, nome, cal_ago, man_ago, hb)\n), u AS (\n  SELECT CAST(paciente AS integer) AS id, max(ts) AS last_ts FROM r GROUP BY 1\n), z AS (\n  SELECT reg.id, reg.nome, (u.last_ts IS NOT NULL) AS em_uso,\n    CASE WHEN u.last_ts IS NOT NULL THEN ${__to} / 1000.0 - to_unixtime(u.last_ts)\n         WHEN reg.hb >= 0 THEN CAST(reg.hb AS double) END AS idade,\n    180 - reg.cal_ago AS cal_rest, 90 - reg.man_ago AS man_rest\n  FROM reg LEFT JOIN u ON u.id = reg.id\n), s AS (\n  SELECT *,\n    CASE WHEN idade IS NULL OR idade > 600 THEN 2 WHEN idade > 120 THEN 1 ELSE 0 END AS con,\n    CASE WHEN cal_rest < 0 THEN 2 WHEN cal_rest <= 15 THEN 1 ELSE 0 END AS cl,\n    CASE WHEN man_rest < 0 THEN 2 WHEN man_rest <= 7 THEN 1 ELSE 0 END AS ml\n  FROM z\n)\nSELECT nome AS \"Incubadora\", CASE WHEN em_uso THEN 'Em uso' ELSE 'Livre' END AS \"Uso\", con AS \"Conexão MQTT\", idade AS \"Última mensagem há\",\n  date_format(CAST(date_add('day', cal_rest, current_date) AS timestamp), '%d/%m/%Y') AS \"Próxima calibração\", cal_rest AS \"Calibração (dias restantes)\",\n  date_format(CAST(date_add('day', man_rest, current_date) AS timestamp), '%d/%m/%Y') AS \"Próxima manutenção\", man_rest AS \"Manutenção (dias restantes)\",\n  GREATEST(con, cl, ml) AS \"Situação\"\nFROM s ORDER BY GREATEST(con, cl, ml) DESC, id",
+          "connectionArgs": {
+            "catalog": "__default",
+            "database": "__default",
+            "region": "__default"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "sem leituras"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Conexão MQTT"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "● Online",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "◆ Instável",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "▲ Offline",
+                        "color": "red",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Situação"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "● Estável",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "◆ Atenção",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "▲ Crítico",
+                        "color": "red",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Última mensagem há"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Calibração (dias restantes)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0
+                    },
+                    {
+                      "color": "green",
+                      "value": 16
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Manutenção (dias restantes)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0
+                    },
+                    {
+                      "color": "green",
+                      "value": 8
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "md",
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Dados simulados nesta tela:** calibração e manutenção preventiva das incubadoras e o heartbeat das incubadoras sem leituras. Os demais indicadores vêm da tabela de sensores. Ferramenta de apoio à gestão; não substitui equipamentos médicos regulamentados nem a avaliação clínica. Dados tratados conforme a LGPD."
+      }
+    }
+  ]
+}
