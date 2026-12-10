@@ -133,7 +133,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "Bebê · SpO₂ (%)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 90–95.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (95–100).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -152,11 +152,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"SpO₂ (%)\" FROM b WHERE grandeza = 'saturacao_oxigenio' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"SpO₂ (%)\" FROM b WHERE grandeza = 'saturacao_oxigenio' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -177,11 +179,11 @@
               },
               {
                 "color": "green",
-                "value": 90
+                "value": 95
               },
               {
-                "color": "transparent",
-                "value": 95
+                "color": "green",
+                "value": 100
               }
             ]
           },
@@ -191,8 +193,10 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMin": 95,
+            "axisSoftMax": 100
           }
         },
         "overrides": []
@@ -211,7 +215,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Bebê · FC (bpm)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 120–160.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (120–160).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -230,11 +234,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"FC (bpm)\" FROM b WHERE grandeza = 'frequencia_cardiaca' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"FC (bpm)\" FROM b WHERE grandeza = 'frequencia_cardiaca' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -258,7 +264,7 @@
                 "value": 120
               },
               {
-                "color": "transparent",
+                "color": "green",
                 "value": 160
               }
             ]
@@ -269,8 +275,10 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMin": 120,
+            "axisSoftMax": 160
           }
         },
         "overrides": []
@@ -289,7 +297,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Bebê · Temp. corporal (°C)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 36,5–37,5.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (36,5–37,5).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -308,11 +316,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. corporal (°C)\" FROM b WHERE grandeza = 'temperatura_corporal' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. corporal (°C)\" FROM b WHERE grandeza = 'temperatura_corporal' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -336,7 +346,7 @@
                 "value": 36.5
               },
               {
-                "color": "transparent",
+                "color": "green",
                 "value": 37.5
               }
             ]
@@ -347,8 +357,10 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMin": 36.5,
+            "axisSoftMax": 37.5
           }
         },
         "overrides": []
@@ -380,7 +392,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Incubadora · Temp. (°C)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 35,3–36,3.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (32–34).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -399,11 +411,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. (°C)\" FROM b WHERE grandeza = 'temperatura_ar' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. (°C)\" FROM b WHERE grandeza = 'temperatura_ar' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -424,11 +438,11 @@
               },
               {
                 "color": "green",
-                "value": 35.3
+                "value": 32
               },
               {
-                "color": "transparent",
-                "value": 36.3
+                "color": "green",
+                "value": 34
               }
             ]
           },
@@ -438,8 +452,10 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMin": 32,
+            "axisSoftMax": 34
           }
         },
         "overrides": []
@@ -458,7 +474,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Incubadora · Umidade (%)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 60–80.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (50–65).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -477,11 +493,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Umidade (%)\" FROM b WHERE grandeza = 'umidade_relativa' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Umidade (%)\" FROM b WHERE grandeza = 'umidade_relativa' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -491,7 +509,7 @@
           "decimals": 0,
           "color": {
             "mode": "fixed",
-            "fixedColor": "green"
+            "fixedColor": "#0ea5e9"
           },
           "thresholds": {
             "mode": "absolute",
@@ -502,11 +520,11 @@
               },
               {
                 "color": "green",
-                "value": 60
+                "value": 50
               },
               {
-                "color": "transparent",
-                "value": 80
+                "color": "green",
+                "value": 65
               }
             ]
           },
@@ -516,8 +534,10 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMin": 50,
+            "axisSoftMax": 65
           }
         },
         "overrides": []
@@ -536,7 +556,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Incubadora · Ruído (dB)",
-      "description": "Média por minuto. Área sombreada = faixa-alvo 30–45.",
+      "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (até 45).",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -555,11 +575,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Ruído (dB)\" FROM b WHERE grandeza = 'ruido' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Ruído (dB)\" FROM b WHERE grandeza = 'ruido' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -580,10 +602,6 @@
               },
               {
                 "color": "green",
-                "value": 30
-              },
-              {
-                "color": "transparent",
                 "value": 45
               }
             ]
@@ -594,8 +612,9 @@
             "showPoints": "never",
             "spanNulls": 300000,
             "thresholdsStyle": {
-              "mode": "area"
-            }
+              "mode": "dashed"
+            },
+            "axisSoftMax": 45
           }
         },
         "overrides": []
@@ -633,11 +652,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT count_if(nivel = 2 AND COALESCE(prev, 0) < 2) AS \"Alertas críticos\", count_if(nivel = 1 AND COALESCE(prev, 0) = 0) AS \"Alertas de atenção\" FROM (SELECT nivel, lag(nivel) OVER (PARTITION BY grandeza ORDER BY ts) AS prev FROM b)",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT count_if(nivel = 2 AND COALESCE(prev, 0) < 2) AS \"Alertas críticos\", count_if(nivel = 1 AND COALESCE(prev, 0) = 0) AS \"Alertas de atenção\" FROM (SELECT nivel, lag(nivel) OVER (PARTITION BY grandeza ORDER BY ts) AS prev FROM b)",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -726,11 +747,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_esq:text}\" FROM b WHERE grandeza = '${v_esq}' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_esq:text}\" FROM b WHERE grandeza = '${v_esq}' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         },
         {
@@ -740,11 +763,13 @@
           },
           "refId": "B",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_dir:text}\" FROM b WHERE grandeza = '${v_dir}' GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_dir:text}\" FROM b WHERE grandeza = '${v_dir}' GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -830,11 +855,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n),\na AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_esq}' GROUP BY 1),\nc AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_dir}' GROUP BY 1)\nSELECT corr(a.v, c.v) AS \"r\" FROM a JOIN c ON a.m = c.m",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n),\na AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_esq}' GROUP BY 1),\nc AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_dir}' GROUP BY 1)\nSELECT corr(a.v, c.v) AS \"r\" FROM a JOIN c ON a.m = c.m",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -888,11 +915,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT max(nivel) AS \"nivel\" FROM (SELECT nivel, row_number() OVER (PARTITION BY grandeza ORDER BY ts DESC) AS rn FROM b) WHERE rn = 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT max(nivel) AS \"nivel\" FROM (SELECT nivel, row_number() OVER (PARTITION BY grandeza ORDER BY ts DESC) AS rn FROM b) WHERE rn = 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -981,11 +1010,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time,\n  max(CASE WHEN grandeza = 'saturacao_oxigenio' THEN nivel END) AS \"Bebê · SpO₂\",\n  max(CASE WHEN grandeza = 'frequencia_cardiaca' THEN nivel END) AS \"Bebê · FC\",\n  max(CASE WHEN grandeza = 'temperatura_corporal' THEN nivel END) AS \"Bebê · Temp. corporal\",\n  max(CASE WHEN grandeza = 'temperatura_ar' THEN nivel END) AS \"Incubadora · Temp.\",\n  max(CASE WHEN grandeza = 'umidade_relativa' THEN nivel END) AS \"Incubadora · Umidade\",\n  max(CASE WHEN grandeza = 'ruido' THEN nivel END) AS \"Incubadora · Ruído\"\nFROM b GROUP BY 1 ORDER BY 1",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time,\n  max(CASE WHEN grandeza = 'saturacao_oxigenio' THEN nivel END) AS \"Bebê · SpO₂\",\n  max(CASE WHEN grandeza = 'frequencia_cardiaca' THEN nivel END) AS \"Bebê · FC\",\n  max(CASE WHEN grandeza = 'temperatura_corporal' THEN nivel END) AS \"Bebê · Temp. corporal\",\n  max(CASE WHEN grandeza = 'temperatura_ar' THEN nivel END) AS \"Incubadora · Temp.\",\n  max(CASE WHEN grandeza = 'umidade_relativa' THEN nivel END) AS \"Incubadora · Umidade\",\n  max(CASE WHEN grandeza = 'ruido' THEN nivel END) AS \"Incubadora · Ruído\"\nFROM b GROUP BY 1 ORDER BY 1",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -1058,8 +1089,8 @@
     {
       "id": 25,
       "type": "table",
-      "title": "Resumo de evolução de turno",
-      "description": "Valores do intervalo de tempo selecionado. Faixa-alvo fixa. Tempo fora da faixa = soma dos intervalos entre leituras consecutivas fora da faixa (lacunas > 5 min são limitadas a 5 min). % em relação à duração total do intervalo.",
+      "title": "Resumo de evolução de turno · ${__from:date:DD/MM HH:mm} a ${__to:date:DD/MM HH:mm}",
+      "description": "Valores do intervalo de tempo selecionado. Faixa ideal fixa. '% do período fora da faixa' = tempo fora da faixa dividido pela duração total do intervalo selecionado no Grafana (ex.: 12 h = 720 min). Tempo fora da faixa = soma dos intervalos entre leituras consecutivas fora da faixa (lacunas > 5 min são limitadas a 5 min). % em relação à duração total do intervalo.",
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "${DS_AWS_ATHENA}"
@@ -1078,11 +1109,13 @@
           },
           "refId": "A",
           "format": 1,
-          "rawSQL": "WITH r AS (\n  SELECT from_iso8601_timestamp(data_hora) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dados_tratados_sensoresbucket_gold_613360166129\"\n  WHERE $__timeFilter(from_iso8601_timestamp(data_hora)) AND CAST(paciente AS varchar) = '${paciente}'\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n),\nd AS (\n  SELECT grandeza, valor, ts,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur,\n    row_number() OVER (PARTITION BY grandeza ORDER BY ts DESC) AS rn\n  FROM b\n), p AS (\n  SELECT * FROM (VALUES\n  ('Bebê · SpO₂ (%)', 'saturacao_oxigenio', 90, 95, '90–95', 0, 1),\n  ('Bebê · FC (bpm)', 'frequencia_cardiaca', 120, 160, '120–160', 0, 2),\n  ('Bebê · Temp. corporal (°C)', 'temperatura_corporal', 36.5, 37.5, '36,5–37,5', 1, 3),\n  ('Incubadora · Temp. (°C)', 'temperatura_ar', 35.3, 36.3, '35,3–36,3', 1, 4),\n  ('Incubadora · Umidade (%)', 'umidade_relativa', 60, 80, '60–80', 0, 5),\n  ('Incubadora · Ruído (dB)', 'ruido', 30, 45, '30–45', 0, 6)\n  ) AS t(nome, g, lo, hi, faixa, dec, ord)\n)\nSELECT p.nome AS \"Parâmetro\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', max(CASE WHEN d.rn = 1 THEN d.valor END)) ELSE format('%.1f', max(CASE WHEN d.rn = 1 THEN d.valor END)) END AS \"Atual\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', min(d.valor)) ELSE format('%.1f', min(d.valor)) END AS \"Mín.\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', max(d.valor)) ELSE format('%.1f', max(d.valor)) END AS \"Máx.\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', avg(d.valor)) ELSE format('%.1f', avg(d.valor)) END AS \"Média\",\n  p.faixa AS \"Faixa-alvo\",\n  COALESCE(sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END), 0) / 60.0 AS \"Tempo fora da faixa (min)\",\n  COALESCE(sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END), 0) / 60.0 / ((${__to} - ${__from}) / 60000.0) * 100 AS \"% do período\"\nFROM p LEFT JOIN d ON d.grandeza = p.g\nGROUP BY p.nome, p.faixa, p.dec, p.ord ORDER BY p.ord",
+          "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n),\nd AS (\n  SELECT grandeza, valor, ts,\n    LEAST(COALESCE(lead(to_unixtime(ts)) OVER (PARTITION BY grandeza ORDER BY ts), ${__to} / 1000.0) - to_unixtime(ts), 300) AS dur,\n    row_number() OVER (PARTITION BY grandeza ORDER BY ts DESC) AS rn\n  FROM b\n), p AS (\n  SELECT * FROM (VALUES\n  ('Bebê · SpO₂ (%)', 'saturacao_oxigenio', 95, 100, '95–100', 0, 1),\n  ('Bebê · FC (bpm)', 'frequencia_cardiaca', 120, 160, '120–160', 0, 2),\n  ('Bebê · Temp. corporal (°C)', 'temperatura_corporal', 36.5, 37.5, '36,5–37,5', 1, 3),\n  ('Incubadora · Temp. (°C)', 'temperatura_ar', 32, 34, '32–34', 1, 4),\n  ('Incubadora · Umidade (%)', 'umidade_relativa', 50, 65, '50–65', 0, 5),\n  ('Incubadora · Ruído (dB)', 'ruido', -1000, 45, 'até 45', 0, 6)\n  ) AS t(nome, g, lo, hi, faixa, dec, ord)\n)\nSELECT p.nome AS \"Parâmetro\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', max(CASE WHEN d.rn = 1 THEN d.valor END)) ELSE format('%.1f', max(CASE WHEN d.rn = 1 THEN d.valor END)) END AS \"Atual\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', min(d.valor)) ELSE format('%.1f', min(d.valor)) END AS \"Mín.\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', max(d.valor)) ELSE format('%.1f', max(d.valor)) END AS \"Máx.\",\n  CASE WHEN p.dec = 0 THEN format('%.0f', avg(d.valor)) ELSE format('%.1f', avg(d.valor)) END AS \"Média\",\n  p.faixa AS \"Faixa-alvo\",\n  COALESCE(sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END), 0) / 60.0 AS \"Tempo fora da faixa (min)\",\n  COALESCE(sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END), 0) / 60.0 / ((${__to} - ${__from}) / 60000.0) * 100 AS \"% do período fora da faixa\"\nFROM p LEFT JOIN d ON d.grandeza = p.g\nGROUP BY p.nome, p.faixa, p.dec, p.ord ORDER BY p.ord",
           "connectionArgs": {
             "catalog": "__default",
             "database": "__default",
-            "region": "__default"
+            "region": "__default",
+            "resultReuseEnabled": true,
+            "resultReuseMaxAgeInMinutes": 5
           }
         }
       ],
@@ -1125,14 +1158,14 @@
               },
               {
                 "id": "decimals",
-                "value": 0
+                "value": 1
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "% do período"
+              "options": "% do período fora da faixa"
             },
             "properties": [
               {
@@ -1141,7 +1174,7 @@
               },
               {
                 "id": "decimals",
-                "value": 0
+                "value": 1
               },
               {
                 "id": "color",
