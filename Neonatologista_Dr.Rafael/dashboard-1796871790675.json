@@ -1,0 +1,2803 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "neomonitor-neonatologista2",
+    "namespace": "default",
+    "uid": "f66baf3c-61aa-41a0-a93f-449a8919fc5c",
+    "resourceVersion": "1796871728197011",
+    "generation": 2,
+    "creationTimestamp": "2026-12-10T02:58:32Z",
+    "labels": {
+      "grafana.app/deprecatedInternalID": "657060059029504"
+    },
+    "annotations": {
+      "grafana.app/createdBy": "user:fg66eapvq49ogb",
+      "grafana.app/folder": "cg6m30jfxdczkf",
+      "grafana.app/saved-from-ui": "Grafana v13.0.2 (3fcdbc5a)",
+      "grafana.app/updatedBy": "user:fg66eapvq49ogb",
+      "grafana.app/updatedTimestamp": "2026-12-10T03:02:08Z",
+      "grafana.app/folderTitle": "NeoMonitor",
+      "grafana.app/folderUrl": "/grafana/dashboards/f/cg6m30jfxdczkf/neomonitor"
+    }
+  },
+  "spec": {
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "query": {
+            "kind": "DataQuery",
+            "group": "grafana",
+            "version": "v0",
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "spec": {}
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "builtIn": true
+        }
+      }
+    ],
+    "cursorSync": "Crosshair",
+    "editable": true,
+    "elements": {
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "Bebê · SpO₂ (%)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (95–100). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"SpO₂ (%)\" FROM b WHERE grandeza = 'saturacao_oxigenio' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'saturacao_oxigenio' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 95,
+                        "color": "green"
+                      },
+                      {
+                        "value": 100,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "blue"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 100,
+                    "axisSoftMin": 95,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-20": {
+        "kind": "Panel",
+        "spec": {
+          "id": 20,
+          "title": "Eventos do período",
+          "description": "Número de alertas (episódios em que um sensor passou de 'dentro da faixa' para atenção, ou para crítico) no intervalo selecionado.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT count_if(nivel = 2 AND COALESCE(prev, 0) < 2) AS \"Alertas críticos\", count_if(nivel = 1 AND COALESCE(prev, 0) = 0) AS \"Alertas de atenção\" FROM (SELECT nivel, lag(nivel) OVER (PARTITION BY grandeza ORDER BY ts) AS prev FROM b)"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "horizontal",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value_and_name",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "noValue": "0"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Alertas críticos"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "red",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Alertas de atenção"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "orange",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-21": {
+        "kind": "Panel",
+        "spec": {
+          "id": 21,
+          "title": "Análise multivariável: ${v_esq:text} (eixo esq.) × ${v_dir:text} (eixo dir.)",
+          "description": "Escolha as variáveis nos seletores no topo. Média por minuto.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_esq:text}\" FROM b WHERE grandeza = '${v_esq}' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"${v_dir:text}\" FROM b WHERE grandeza = '${v_dir}' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "left",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "A"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "blue",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "orange",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "right"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-22": {
+        "kind": "Panel",
+        "spec": {
+          "id": 22,
+          "title": "Correlação de Pearson (r)",
+          "description": "Entre as duas variáveis do gráfico, pareadas por minuto. Associação estatística, não implica causa.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n),\na AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_esq}' GROUP BY 1),\nc AS (SELECT date_trunc('minute', ts) AS m, avg(valor) AS v FROM b WHERE grandeza = '${v_dir}' GROUP BY 1)\nSELECT corr(a.v, c.v) AS \"r\" FROM a JOIN c ON a.m = c.m"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 2,
+                  "min": -1,
+                  "max": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "blue"
+                  },
+                  "noValue": "Sem dados"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-23": {
+        "kind": "Panel",
+        "spec": {
+          "id": 23,
+          "title": "Status atual (${paciente:text})",
+          "description": "Pior classificação entre as últimas leituras de cada sensor.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT max(nivel) AS \"nivel\" FROM (SELECT nivel, row_number() OVER (PARTITION BY grandeza ORDER BY ts DESC) AS rn FROM b) WHERE rn = 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "colorMode": "background",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "● Estável",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "◆ Atenção",
+                          "color": "orange",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "▲ Crítico",
+                          "color": "red",
+                          "index": 2
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 1,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 2,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "noValue": "Sem dados"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-24": {
+        "kind": "Panel",
+        "spec": {
+          "id": 24,
+          "title": "Linha do tempo: evolução da classificação de cada sensor",
+          "description": "Pior classificação de cada sensor por minuto.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time,\n  max(CASE WHEN grandeza = 'saturacao_oxigenio' THEN nivel END) AS \"Bebê · SpO₂\",\n  max(CASE WHEN grandeza = 'frequencia_cardiaca' THEN nivel END) AS \"Bebê · FC\",\n  max(CASE WHEN grandeza = 'temperatura_corporal' THEN nivel END) AS \"Bebê · Temp. corporal\",\n  max(CASE WHEN grandeza = 'temperatura_ar' THEN nivel END) AS \"Incubadora · Temp.\",\n  max(CASE WHEN grandeza = 'umidade_relativa' THEN nivel END) AS \"Incubadora · Umidade\",\n  max(CASE WHEN grandeza = 'ruido' THEN nivel END) AS \"Incubadora · Ruído\"\nFROM b GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "state-timeline",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "alignValue": "center",
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "mergeValues": true,
+                "rowHeight": 0.9,
+                "showValue": "auto",
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "● Estável",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "◆ Atenção",
+                          "color": "orange",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "▲ Crítico",
+                          "color": "red",
+                          "index": 2
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 1,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 2,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "axisPlacement": "auto",
+                    "fillOpacity": 80,
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineWidth": 0,
+                    "spanNulls": false
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-25": {
+        "kind": "Panel",
+        "spec": {
+          "id": 25,
+          "title": "Resumo de evolução de turno · ${__from:date:DD/MM HH:mm} a ${__to:date:DD/MM HH:mm} · comparado com: ${comparar:text}",
+          "description": "\"% fora\" = tempo fora da faixa dividido pelo tempo com dados (lacunas contam no máximo 5 min). \"Cobertura\" = parte do intervalo que tem dados. \"Evolução\" considera só o % fora: variação de 1 p.p. ou mais; com cobertura abaixo de 50% em um dos períodos não há conclusão.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT 'atual' AS periodo, x.* FROM (\n  SELECT CAST(\"timestamp\" AS bigint) + 0 AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n  ) x\n  UNION ALL\n  SELECT 'anterior' AS periodo, y.* FROM (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n  ) y\n), d AS (\n  SELECT periodo, grandeza, valor,\n    LEAST(COALESCE(lead(t) OVER (PARTITION BY periodo, grandeza ORDER BY t), ${__to:date:seconds}) - t, 300) AS dur,\n    row_number() OVER (PARTITION BY periodo, grandeza ORDER BY t DESC) AS rn\n  FROM r\n), p AS (\n  SELECT * FROM (VALUES\n  ('Bebê · SpO₂ (%)', 'SpO₂', 'saturacao_oxigenio', 95e0, 100e0, '95–100', 0, 1),\n  ('Bebê · FC (bpm)', 'FC', 'frequencia_cardiaca', 120e0, 160e0, '120–160', 0, 2),\n  ('Bebê · Temp. corporal (°C)', 'Temp. corporal', 'temperatura_corporal', 36.5e0, 37.5e0, '36,5–37,5', 1, 3),\n  ('Incubadora · Temp. (°C)', 'Temp. incubadora', 'temperatura_ar', 32e0, 34e0, '32–34', 1, 4),\n  ('Incubadora · Umidade (%)', 'Umidade', 'umidade_relativa', 50e0, 65e0, '50–65', 0, 5),\n  ('Incubadora · Ruído (dB)', 'Ruído', 'ruido', -1000e0, 45e0, 'até 45', 0, 6)\n  ) AS t(nome, curto, g, lo, hi, faixa, casas, ord)\n),\ns AS (\n  SELECT p.g, d.periodo,\n    max(CASE WHEN d.rn = 1 THEN d.valor END) AS ultimo,\n    min(d.valor) AS mn, max(d.valor) AS mx, avg(d.valor) AS md,\n    sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END) / 60e0 AS fora_min,\n    sum(CASE WHEN d.valor < p.lo OR d.valor > p.hi THEN d.dur ELSE 0 END) * 100e0 / NULLIF(sum(d.dur), 0) AS fora_pct,\n    sum(d.dur) * 100e0 / NULLIF(${__to:date:seconds} - ${__from:date:seconds}, 0) AS cobertura\n  FROM p JOIN d ON d.grandeza = p.g GROUP BY p.g, d.periodo\n)\nSELECT p.nome AS \"Parâmetro\", p.faixa AS \"Faixa-alvo\",\n  IF(a.ultimo IS NULL, NULL, IF(p.casas = 0, format('%.0f', a.ultimo), format('%.1f', a.ultimo))) AS \"Atual\",\n  IF(a.mn IS NULL, NULL, IF(p.casas = 0, format('%.0f', a.mn), format('%.1f', a.mn))) AS \"Mín.\", IF(a.mx IS NULL, NULL, IF(p.casas = 0, format('%.0f', a.mx), format('%.1f', a.mx))) AS \"Máx.\", IF(a.md IS NULL, NULL, IF(p.casas = 0, format('%.0f', a.md), format('%.1f', a.md))) AS \"Média\",\n  a.fora_min AS \"Tempo fora (min)\", a.fora_pct AS \"% fora\",\n  IF(v.mn IS NULL, NULL, IF(p.casas = 0, format('%.0f', v.mn), format('%.1f', v.mn))) AS \"Mín. ant.\", IF(v.mx IS NULL, NULL, IF(p.casas = 0, format('%.0f', v.mx), format('%.1f', v.mx))) AS \"Máx. ant.\", IF(v.md IS NULL, NULL, IF(p.casas = 0, format('%.0f', v.md), format('%.1f', v.md))) AS \"Média ant.\",\n  v.fora_pct AS \"% fora ant.\",\n  IF(a.md - v.md IS NULL, NULL, IF(p.casas = 0, format('%+.0f', a.md - v.md), format('%+.1f', a.md - v.md))) AS \"Δ média\",\n  a.fora_pct - v.fora_pct AS \"Δ % fora (p.p.)\",\n  CASE WHEN COALESCE(a.cobertura, 0) < 50 OR COALESCE(v.cobertura, 0) < 50 THEN 'Dados insuficientes'\n       WHEN a.fora_pct - v.fora_pct <= -1 THEN 'Melhorou'\n       WHEN a.fora_pct - v.fora_pct >= 1 THEN 'Piorou'\n       ELSE 'Estável' END AS \"Evolução\",\n  COALESCE(a.cobertura, 0) AS \"Cobertura\", COALESCE(v.cobertura, 0) AS \"Cobertura ant.\"\nFROM p\nLEFT JOIN s a ON a.g = p.g AND a.periodo = 'atual'\nLEFT JOIN s v ON v.g = p.g AND v.periodo = 'anterior'\nORDER BY p.ord"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "cellHeight": "md",
+                "showHeader": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "noValue": "—",
+                  "custom": {
+                    "align": "center",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Parâmetro"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.align",
+                        "value": "left"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 210
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Tempo fora (min)"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "% fora"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "thresholds"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": 0
+                            },
+                            {
+                              "color": "orange",
+                              "value": 5
+                            },
+                            {
+                              "color": "red",
+                              "value": 20
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-background"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "% fora ant."
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Cobertura"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Cobertura ant."
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Δ % fora (p.p.)"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "thresholds"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "green",
+                              "value": 0
+                            },
+                            {
+                              "color": "transparent",
+                              "value": -0.999
+                            },
+                            {
+                              "color": "red",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-background"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Evolução"
+                    },
+                    "properties": [
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "Dados insuficientes": {
+                                "color": "gray",
+                                "index": 3
+                              },
+                              "Estável": {
+                                "color": "blue",
+                                "index": 2
+                              },
+                              "Melhorou": {
+                                "color": "green",
+                                "index": 0
+                              },
+                              "Piorou": {
+                                "color": "red",
+                                "index": 1
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-text"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "Bebê · FC (bpm)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (120–160). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"FC (bpm)\" FROM b WHERE grandeza = 'frequencia_cardiaca' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'frequencia_cardiaca' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 120,
+                        "color": "green"
+                      },
+                      {
+                        "value": 160,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "orange"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 160,
+                    "axisSoftMin": 120,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-30": {
+        "kind": "Panel",
+        "spec": {
+          "id": 30,
+          "title": "Tempo abaixo, dentro e acima da faixa (% do tempo com dados)",
+          "description": "Mostra a direção do desvio. Ruído tem apenas limite superior.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + 0 AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), d AS (\n  SELECT grandeza, valor, LEAST(COALESCE(lead(t) OVER (PARTITION BY grandeza ORDER BY t), ${__to:date:seconds}) - t, 300) AS dur FROM r\n), p AS (\n  SELECT * FROM (VALUES\n  ('Bebê · SpO₂ (%)', 'SpO₂', 'saturacao_oxigenio', 95e0, 100e0, '95–100', 0, 1),\n  ('Bebê · FC (bpm)', 'FC', 'frequencia_cardiaca', 120e0, 160e0, '120–160', 0, 2),\n  ('Bebê · Temp. corporal (°C)', 'Temp. corporal', 'temperatura_corporal', 36.5e0, 37.5e0, '36,5–37,5', 1, 3),\n  ('Incubadora · Temp. (°C)', 'Temp. incubadora', 'temperatura_ar', 32e0, 34e0, '32–34', 1, 4),\n  ('Incubadora · Umidade (%)', 'Umidade', 'umidade_relativa', 50e0, 65e0, '50–65', 0, 5),\n  ('Incubadora · Ruído (dB)', 'Ruído', 'ruido', -1000e0, 45e0, 'até 45', 0, 6)\n  ) AS t(nome, curto, g, lo, hi, faixa, casas, ord)\n)\nSELECT p.nome AS \"Parâmetro\",\n  sum(CASE WHEN d.valor < p.lo THEN d.dur ELSE 0 END) * 100e0 / NULLIF(sum(d.dur), 0) AS \"Abaixo\",\n  sum(CASE WHEN d.valor BETWEEN p.lo AND p.hi THEN d.dur ELSE 0 END) * 100e0 / NULLIF(sum(d.dur), 0) AS \"Dentro\",\n  sum(CASE WHEN d.valor > p.hi THEN d.dur ELSE 0 END) * 100e0 / NULLIF(sum(d.dur), 0) AS \"Acima\"\nFROM p LEFT JOIN d ON d.grandeza = p.g GROUP BY p.nome, p.ord ORDER BY p.ord"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "barchart",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "barRadius": 0,
+                "barWidth": 0.8,
+                "fullHighlight": false,
+                "groupWidth": 0.7,
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "orientation": "horizontal",
+                "showValue": "auto",
+                "stacking": "normal",
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                },
+                "xField": "Parâmetro",
+                "xTickLabelRotation": 0,
+                "xTickLabelSpacing": 0
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "min": 0,
+                  "max": 100,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "fillOpacity": 85,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "lineWidth": 0,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Abaixo"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "blue",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Dentro"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "green",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Acima"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "orange",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-39": {
+        "kind": "Panel",
+        "spec": {
+          "id": 39,
+          "title": "Histórico consolidado por dia e parâmetro",
+          "description": "Filtre pelo cabeçalho \"Parâmetro\". \"Horas com dados\" baixo indica dia parcial ou falha de coleta. Dias no fuso de São Paulo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + 0 AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN CAST(to_unixtime(date_add('day', -13, date_trunc('day', from_unixtime(${__to:date:seconds}, 'America/Sao_Paulo')))) AS bigint) AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT t, grandeza, valor, CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel,\n    date_trunc('day', from_unixtime(t, 'America/Sao_Paulo')) AS dia\n  FROM r\n), w AS (\n  SELECT dia, grandeza, valor, nivel, lag(nivel) OVER (PARTITION BY grandeza ORDER BY t) AS ant,\n    LEAST(COALESCE(lead(t) OVER (PARTITION BY grandeza ORDER BY t), ${__to:date:seconds}) - t, 300) AS dur\n  FROM b\n), p AS (\n  SELECT * FROM (VALUES\n  ('Bebê · SpO₂ (%)', 'SpO₂', 'saturacao_oxigenio', 95e0, 100e0, '95–100', 0, 1),\n  ('Bebê · FC (bpm)', 'FC', 'frequencia_cardiaca', 120e0, 160e0, '120–160', 0, 2),\n  ('Bebê · Temp. corporal (°C)', 'Temp. corporal', 'temperatura_corporal', 36.5e0, 37.5e0, '36,5–37,5', 1, 3),\n  ('Incubadora · Temp. (°C)', 'Temp. incubadora', 'temperatura_ar', 32e0, 34e0, '32–34', 1, 4),\n  ('Incubadora · Umidade (%)', 'Umidade', 'umidade_relativa', 50e0, 65e0, '50–65', 0, 5),\n  ('Incubadora · Ruído (dB)', 'Ruído', 'ruido', -1000e0, 45e0, 'até 45', 0, 6)\n  ) AS t(nome, curto, g, lo, hi, faixa, casas, ord)\n),\nh AS (\n  SELECT w.dia, p.nome, p.curto, p.g, p.ord,\n    avg(w.valor) AS md, min(w.valor) AS mn, max(w.valor) AS mx,\n    sum(CASE WHEN w.valor BETWEEN p.lo AND p.hi THEN w.dur ELSE 0 END) * 100e0 / NULLIF(sum(w.dur), 0) AS dentro,\n    count_if((w.nivel = 2 AND COALESCE(w.ant, 0) < 2) OR (w.nivel = 1 AND COALESCE(w.ant, 0) = 0)) AS alertas,\n    sum(w.dur) / 3600e0 AS horas\n  FROM w JOIN p ON p.g = w.grandeza\n  GROUP BY w.dia, p.nome, p.curto, p.g, p.ord\n)\nSELECT date_format(dia, '%d/%m/%Y') AS \"Dia\", nome AS \"Parâmetro\", md AS \"Média\", mn AS \"Mín.\", mx AS \"Máx.\",\n  dentro AS \"% dentro\", alertas AS \"Alertas\", horas AS \"Horas com dados\"\nFROM h ORDER BY h.dia DESC, ord"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "noValue": "—",
+                  "custom": {
+                    "align": "center",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "% dentro"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "thresholds"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red",
+                              "value": 0
+                            },
+                            {
+                              "color": "orange",
+                              "value": 80
+                            },
+                            {
+                              "color": "green",
+                              "value": 95
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-background"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Alertas"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Parâmetro"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.filterable",
+                        "value": true
+                      },
+                      {
+                        "id": "custom.align",
+                        "value": "left"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "Bebê · Temp. corporal (°C)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (36,5–37,5). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. corporal (°C)\" FROM b WHERE grandeza = 'temperatura_corporal' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'temperatura_corporal' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 36.5,
+                        "color": "green"
+                      },
+                      {
+                        "value": 37.5,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "red"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 37.5,
+                    "axisSoftMin": 36.5,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Incubadora · Temp. (°C)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (32–34). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Temp. (°C)\" FROM b WHERE grandeza = 'temperatura_ar' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'temperatura_ar' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 32,
+                        "color": "green"
+                      },
+                      {
+                        "value": 34,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "purple"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 34,
+                    "axisSoftMin": 32,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "Incubadora · Umidade (%)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (50–65). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Umidade (%)\" FROM b WHERE grandeza = 'umidade_relativa' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'umidade_relativa' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "humidity",
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 50,
+                        "color": "green"
+                      },
+                      {
+                        "value": 65,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "#0ea5e9"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 65,
+                    "axisSoftMin": 50,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "Incubadora · Ruído (dB)",
+          "description": "Média por minuto. Linhas tracejadas verdes = limites da faixa ideal (até 45). Linha cinza tracejada = período de comparação (\"Comparar com\"), deslocado para o mesmo eixo de tempo.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT from_unixtime(CAST(\"timestamp\" AS bigint)) AS ts,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND CAST(paciente AS integer) = ${paciente}\n), b AS (\n  SELECT ts, grandeza, valor,\n    CASE WHEN classificacao = 'Dentro da faixa' THEN 0\n         WHEN (grandeza = 'saturacao_oxigenio' AND valor < 88)\n           OR (grandeza = 'frequencia_cardiaca' AND (valor < 100 OR valor > 180))\n           OR (grandeza = 'temperatura_corporal' AND (valor < 36 OR valor > 38))\n           OR (grandeza = 'ruido' AND valor > 55) THEN 2\n         ELSE 1 END AS nivel\n  FROM r\n)\nSELECT date_trunc('minute', ts) AS time, avg(valor) AS \"Ruído (dB)\" FROM b WHERE grandeza = 'ruido' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "grafana-athena-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PCB29DB63C59838D3"
+                      },
+                      "spec": {
+                        "connectionArgs": {
+                          "catalog": "__default",
+                          "database": "__default",
+                          "region": "__default",
+                          "resultReuseEnabled": true,
+                          "resultReuseMaxAgeInMinutes": 5
+                        },
+                        "format": 1,
+                        "rawSQL": "WITH r AS (\n  SELECT CAST(\"timestamp\" AS bigint) + IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AS t,\n         CASE WHEN grandeza LIKE 'ruido%' THEN 'ruido' ELSE grandeza END AS grandeza,\n         CAST(valor AS double) AS valor, classificacao\n  FROM \"default\".\"dado_tratado\"\n  WHERE CAST(\"timestamp\" AS bigint) BETWEEN ${__from:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND ${__to:date:seconds} - IF(${comparar} = 0, ${__to:date:seconds} - ${__from:date:seconds}, ${comparar}) AND CAST(paciente AS integer) = ${paciente}\n)\nSELECT date_trunc('minute', from_unixtime(t)) AS time, avg(valor) AS \"Período anterior\" FROM r WHERE grandeza = 'ruido' GROUP BY 1 ORDER BY 1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.0.2",
+            "spec": {
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "dB",
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 45,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "purple"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMax": 45,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": 300000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "B"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "rgba(140,140,140,0.75)",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            4,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Sensores do bebê",
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-2"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-3"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-4"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Sensores da incubadora",
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-6"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-7"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-8"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 7,
+                        "width": 24,
+                        "height": 3,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-20"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 10,
+                        "width": 16,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-21"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 10,
+                        "width": 8,
+                        "height": 5,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-22"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 15,
+                        "width": 8,
+                        "height": 5,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-23"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 20,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-24"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 28,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-25"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 37,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-30"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Histórico dia a dia (últimos 14 dias)",
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 14,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-39"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "links": [],
+    "liveNow": false,
+    "preload": false,
+    "tags": [
+      "neomonitor",
+      "utin",
+      "neonatologia"
+    ],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-12h",
+      "to": "now",
+      "autoRefresh": "5m",
+      "autoRefreshIntervals": [
+        "1m",
+        "5m",
+        "15m"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "title": "NeoMonitor · Neonatologista (Dr. Rafael) 2",
+    "variables": [
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "paciente",
+          "query": "I-01 : 1,I-02 : 2,I-03 : 3,I-04 : 4,I-05 : 5,I-06 : 6,I-07 : 7,I-08 : 8,I-09 : 9,I-10 : 10",
+          "current": {
+            "text": "I-01",
+            "value": "1"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Paciente / incubadora",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "comparar",
+          "query": "Período anterior de mesma duração : 0,Dia anterior no mesmo horário : 86400,Semana anterior no mesmo horário : 604800",
+          "current": {
+            "text": "Período anterior de mesma duração",
+            "value": "0"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Comparar com",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "v_esq",
+          "query": "SpO₂ : saturacao_oxigenio,FC : frequencia_cardiaca,Temp. corporal : temperatura_corporal,Temp. incubadora : temperatura_ar,Umidade : umidade_relativa,Ruído : ruido",
+          "current": {
+            "text": "SpO₂",
+            "value": "saturacao_oxigenio"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Eixo esquerdo",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "v_dir",
+          "query": "SpO₂ : saturacao_oxigenio,FC : frequencia_cardiaca,Temp. corporal : temperatura_corporal,Temp. incubadora : temperatura_ar,Umidade : umidade_relativa,Ruído : ruido",
+          "current": {
+            "text": "Temp. incubadora",
+            "value": "temperatura_ar"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Eixo direito",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "defasagem",
+          "query": "0 min : 0,5 min : 5,10 min : 10,30 min : 30,60 min : 60",
+          "current": {
+            "text": "0 min",
+            "value": "0"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Defasagem do ambiente",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "param_hist",
+          "query": "SpO₂ : saturacao_oxigenio,FC : frequencia_cardiaca,Temp. corporal : temperatura_corporal,Temp. incubadora : temperatura_ar,Umidade : umidade_relativa,Ruído : ruido",
+          "current": {
+            "text": "Temp. corporal",
+            "value": "temperatura_corporal"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Parâmetro (histórico)",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      }
+    ]
+  }
+}
